@@ -1,0 +1,39 @@
+name: b-029 check
+# Fork-only iteration check for Lean Directory bounty b-029.
+# Mirrors the brief's hand check: lake exe cache get, lake build,
+# lake env lean Proof.lean, then #print axioms on a scratch copy.
+# NOT part of the upstream submission; upstream uses verify-bounty.yml.
+on:
+  push:
+    branches: [bounty-b-029-ci]
+    paths:
+      - 'docs/case-studies/spl-stake-pool/lean/Proof.lean'
+      - '.github/workflows/b029-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build target and check Proof.lean
+        working-directory: docs/case-studies/spl-stake-pool/lean
+        run: |
+          set -e
+          lake exe cache get || true
+          lake build
+          lake env lean Proof.lean
+          cp Proof.lean Axioms.lean
+          echo '#print axioms spl_stake_pool_core.state.StakePool.deposit_then_withdraw_no_profit' >> Axioms.lean
+          lake env lean Axioms.lean
+          rm Axioms.lean
